@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="description" content="PulseSpend — Personal Finance Suite with multi-account tracking, recurring bills, category budgets, Udhaar ledger, and JSON backup.">
+  <meta name="theme-color" content="#090d16">
+  <title>PulseSpend — Personal Finance Suite</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%236366f1'/%3E%3Cpath d='M32 14v36M41 21H27.5a6.5 6.5 0 0 0 0 13h9a6.5 6.5 0 0 1 0 13H22' fill='none' stroke='%23fff' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <div class="bg-glow bg-glow-1" aria-hidden="true"></div>
+  <div class="bg-glow bg-glow-2" aria-hidden="true"></div>
+
+  <div class="app-shell">
+    <div id="statusBanner" class="status-banner hidden" role="status" aria-live="polite">
+      <span class="status-dot" aria-hidden="true"></span>
+      <span id="statusBannerText">Offline mode — core tracking works locally.</span>
+    </div>
+
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">₹</div>
+        <div>
+          <h1 class="brand-title">PulseSpend</h1>
+          <p class="brand-subtitle">Personal Finance Suite</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <select id="currencySelect" class="select-control currency-select" aria-label="Select Currency">
+          <option value="INR">INR (₹)</option>
+          <option value="USD">USD ($)</option>
+          <option value="EUR">EUR (€)</option>
+          <option value="GBP">GBP (£)</option>
+          <option value="JPY">JPY (¥)</option>
+        </select>
+
+        <button type="button" id="privacyToggleBtn" class="btn btn-secondary icon-only-mobile" aria-pressed="false" title="Toggle Privacy Mode">
+          <span id="privacyIcon" aria-hidden="true">👁️</span>
+          <span id="privacyBtnLabel" class="btn-label">Privacy</span>
+        </button>
+
+        <button type="button" id="exportBackupBtn" class="btn btn-secondary icon-only-mobile" title="Export JSON Backup">
+          <span aria-hidden="true">⬇️</span>
+          <span class="btn-label">Backup</span>
+        </button>
+
+        <button type="button" id="importBackupBtn" class="btn btn-secondary icon-only-mobile" title="Restore JSON Backup">
+          <span aria-hidden="true">⬆️</span>
+          <span class="btn-label">Restore</span>
+        </button>
+        <input type="file" id="importJsonInput" accept="application/json,.json" class="sr-only">
+
+        <button type="button" id="resetDataBtn" class="btn btn-danger-ghost icon-only-mobile" title="Reset All Data">
+          <span aria-hidden="true">🗑️</span>
+          <span class="btn-label">Reset</span>
+        </button>
+
+        <button type="button" id="addTransactionBtn" class="btn btn-primary desktop-add-btn">+ Add Entry</button>
+      </div>
+    </header>
+
+    <nav class="view-nav" aria-label="Dashboard Sections">
+      <div class="nav-tabs" role="tablist">
+        <button type="button" class="nav-tab is-active" role="tab" aria-selected="true" data-view="overview"><span>📊 Overview</span></button>
+        <button type="button" class="nav-tab" role="tab" aria-selected="false" data-view="transactions"><span>🧾 Transactions</span></button>
+        <button type="button" class="nav-tab" role="tab" aria-selected="false" data-view="accounts"><span>💳 Accounts</span></button>
+        <button type="button" class="nav-tab" role="tab" aria-selected="false" data-view="bills">
+          <span>🔔 Bills &amp; Udhaar</span>
+          <span id="navBillsBadge" class="nav-alert-badge hidden">0</span>
+        </button>
+      </div>
+    </nav>
+
+    <main id="mainContent" class="dashboard-main">
+      <!-- VIEW 1: OVERVIEW -->
+      <section id="panel-overview" class="view-panel is-active" role="tabpanel">
+        <div id="overviewBillsAlert" class="alert-strip hidden" role="status">
+          <p id="overviewBillsAlertText">You have bills due soon.</p>
+          <button type="button" id="goToBillsBtn" class="btn btn-secondary btn-sm">Review Bills</button>
+        </div>
+
+        <section class="summary-grid" aria-label="Financial Summary">
+          <article class="card summary-card card-balance">
+            <span class="summary-label">Net Balance</span>
+            <p id="totalBalance" class="summary-value sensitive-value">₹0.00</p>
+            <p id="balanceMeta" class="summary-meta">Across 4 accounts</p>
+          </article>
+          <article class="card summary-card">
+            <span class="summary-label">Total Income</span>
+            <p id="totalIncome" class="summary-value value-income sensitive-value">₹0.00</p>
+            <p id="incomeCount" class="summary-meta">0 income entries</p>
+          </article>
+          <article class="card summary-card">
+            <span class="summary-label">Total Expense</span>
+            <p id="totalExpense" class="summary-value value-expense sensitive-value">₹0.00</p>
+            <p id="expenseCount" class="summary-meta">0 expense entries</p>
+          </article>
+        </section>
+
+        <section class="card section-card">
+          <div class="section-header-bar">
+            <div>
+              <div class="title-row">
+                <h2 class="section-title">Overall Monthly Budget</h2>
+                <span id="budgetMonthBadge" class="pill">Current Month</span>
+              </div>
+              <p id="budgetRemaining" class="section-subtitle">Set a monthly spending limit to monitor your pace.</p>
+            </div>
+            <div class="inline-actions">
+              <button type="button" id="editBudgetBtn" class="btn btn-secondary btn-sm">Set Limit</button>
+              <button type="button" id="overviewCatBudgetsBtn" class="btn btn-ghost btn-sm">Category Caps</button>
+            </div>
+          </div>
+          <div class="progress-track" id="budgetProgressTrack" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <div id="budgetProgressBar" class="progress-fill status-safe"></div>
+          </div>
+          <div class="budget-stats">
+            <span>Spent: <strong id="budgetSpent" class="tabular-num sensitive-value">₹0.00</strong></span>
+            <span id="budgetPercent" class="tabular-num">0%</span>
+            <span>Limit: <strong id="budgetLimit" class="tabular-num sensitive-value">Not set</strong></span>
+          </div>
+        </section>
+
+        <section class="charts-grid">
+          <article class="card section-card">
+            <div class="section-header-bar">
+              <h2 class="section-title">Expense Breakdown</h2>
+              <span class="pill">By Category</span>
+            </div>
+            <div class="chart-body">
+              <canvas id="categoryChart" role="img" aria-label="Category expense breakdown"></canvas>
+              <div id="categoryChartEmpty" class="chart-empty">Add expense transactions to see breakdown.</div>
+            </div>
+          </article>
+          <article class="card section-card">
+            <div class="section-header-bar">
+              <h2 class="section-title">Income vs. Expense</h2>
+              <span class="pill">Monthly</span>
+            </div>
+            <div class="chart-body">
+              <canvas id="overviewChart" role="img" aria-label="Monthly income vs expense"></canvas>
+              <div id="overviewChartEmpty" class="chart-empty">Add transactions to visualize monthly cash flow.</div>
+            </div>
+          </article>
+        </section>
+
+        <section class="card section-card">
+          <div class="section-header-bar">
+            <div>
+              <h2 class="section-title">Recent Activity</h2>
+              <p class="section-subtitle">Latest 5 entries across all accounts</p>
+            </div>
+            <div class="inline-actions">
+              <button type="button" id="overviewDemoBtn" class="btn btn-secondary btn-sm">Load Sample Data</button>
+              <button type="button" id="viewAllTxBtn" class="btn btn-ghost btn-sm">View All</button>
+            </div>
+          </div>
+          <ul id="recentTransactionList" class="records-list" aria-live="polite"></ul>
+          <div id="recentEmptyState" class="empty-state hidden">
+            <h3>No activity yet</h3>
+            <p>Add your first transaction or load sample data to explore all features.</p>
+            <div class="empty-actions">
+              <button type="button" id="recentAddBtn" class="btn btn-primary btn-sm">+ Add Entry</button>
+              <button type="button" id="recentDemoBtn" class="btn btn-secondary btn-sm">Load Sample Data</button>
+            </div>
+          </div>
+        </section>
+      </section>
+
+      <!-- VIEW 2: TRANSACTIONS -->
+      <section id="panel-transactions" class="view-panel" role="tabpanel" hidden>
+        <section class="card section-card">
+          <div class="section-header-bar">
+            <div>
+              <h2 class="section-title">All Transactions</h2>
+              <p id="transactionCount" class="section-subtitle">Showing 0 entries</p>
+            </div>
+            <div class="inline-actions">
+              <button type="button" id="clearFiltersBtn" class="btn btn-ghost btn-sm hidden">Clear Filters</button>
+              <button type="button" id="exportCsvBtn" class="btn btn-secondary btn-sm">Export CSV</button>
+            </div>
+          </div>
+
+          <div class="toolbar">
+            <div class="toolbar-primary-row">
+              <input type="search" id="searchInput" class="input-control full-width" placeholder="Search description, account, category, or note..." autocomplete="off">
+              <button type="button" id="filterToggleBtn" class="btn btn-secondary filter-toggle-btn" aria-expanded="false" aria-controls="filterPanel">
+                Filters <span id="activeFilterBadge" class="filter-count-badge hidden">0</span>
+              </button>
+            </div>
+
+            <div id="filterPanel" class="filter-panel">
+              <div class="filter-group">
+                <select id="filterType" class="select-control" aria-label="Filter by type">
+                  <option value="all">All Types</option>
+                  <option value="income">Income</option>
+                  <option value="expense">Expense</option>
+                  <option value="transfer">Transfer</option>
+                </select>
+                <select id="filterAccount" class="select-control" aria-label="Filter by account">
+                  <option value="all">All Accounts</option>
+                </select>
+                <select id="filterCategory" class="select-control" aria-label="Filter by category">
+                  <option value="all">All Categories</option>
+                  <option value="Food">Food</option>
+                  <option value="Travel">Travel</option>
+                  <option value="Bills">Bills</option>
+                  <option value="Shopping">Shopping</option>
+                  <option value="Salary">Salary</option>
+                  <option value="Freelance">Freelance</option>
+                  <option value="Entertainment">Entertainment</option>
+                  <option value="Transfer">Transfer</option>
+                  <option value="Other">Other</option>
+                </select>
+                <select id="filterMonth" class="select-control" aria-label="Filter by month">
+                  <option value="all">All Months</option>
+                </select>
+                <select id="sortBy" class="select-control" aria-label="Sort transactions">
+                  <option value="date-desc">Newest First</option>
+                  <option value="date-asc">Oldest First</option>
+                  <option value="amount-desc">Highest Amount</option>
+                  <option value="amount-asc">Lowest Amount</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <ul id="transactionList" class="records-list" aria-live="polite"></ul>
+
+          <div id="emptyState" class="empty-state hidden">
+            <h3 id="emptyStateTitle">No transactions yet</h3>
+            <p id="emptyStateDesc">Add your first income, expense, or transfer entry.</p>
+            <div class="empty-actions">
+              <button type="button" id="emptyAddBtn" class="btn btn-primary btn-sm">+ Add Entry</button>
+              <button type="button" id="loadDemoBtn" class="btn btn-secondary btn-sm">Load Sample Data</button>
+            </div>
+          </div>
+        </section>
+      </section>
+
+      <!-- VIEW 3: ACCOUNTS & CATEGORY BUDGETS -->
+      <section id="panel-accounts" class="view-panel" role="tabpanel" hidden>
+        <section class="card section-card">
+          <div class="section-header-bar">
+            <div>
+              <h2 class="section-title">Accounts &amp; Payment Modes</h2>
+              <p class="section-subtitle">Live balances across Cash, UPI/Bank, Credit Card, and custom wallets</p>
+            </div>
+            <div class="inline-actions">
+              <button type="button" id="quickTransferBtn" class="btn btn-secondary btn-sm">⇄ Transfer</button>
+              <button type="button" id="addAccountBtn" class="btn btn-primary btn-sm">+ Add Account</button>
+            </div>
+          </div>
+          <div id="accountsGrid" class="accounts-grid"></div>
+        </section>
+
+        <section class="card section-card">
+          <div class="section-header-bar">
+            <div>
+              <div class="title-row">
+                <h2 class="section-title">Category-Wise Budgets</h2>
+                <span id="catBudgetMonthBadge" class="pill">Current Month</span>
+              </div>
+              <p class="section-subtitle">Monthly spending caps synced with your active month filter</p>
+            </div>
+            <button type="button" id="editCategoryBudgetsBtn" class="btn btn-secondary btn-sm">Edit Caps</button>
+          </div>
+          <div id="categoryBudgetsGrid" class="category-budgets-grid"></div>
+        </section>
+      </section>
+
+      <!-- VIEW 4: RECURRING BILLS & UDHAAR -->
+      <section id="panel-bills" class="view-panel" role="tabpanel" hidden>
+        <section class="card section-card">
+          <div class="section-header-bar">
+            <div>
+              <div class="title-row">
+                <h2 class="section-title">Recurring Bills</h2>
+                <span id="billsSummaryPill" class="pill">0 Active</span>
+              </div>
+              <p class="section-subtitle">Track due dates and log payments in 1 click</p>
+            </div>
+            <button type="button" id="addBillBtn" class="btn btn-primary btn-sm">+ Add Bill</button>
+          </div>
+          <ul id="billsList" class="records-list" aria-live="polite"></ul>
+          <div id="billsEmptyState" class="empty-state hidden">
+            <h3>No recurring bills yet</h3>
+            <p>Add rent, broadband, EMI, or subscriptions to get automatic due reminders.</p>
+            <button type="button" id="emptyAddBillBtn" class="btn btn-primary btn-sm">+ Add Bill</button>
+          </div>
+        </section>
+
+        <section class="card section-card">
+          <div class="section-header-bar">
+            <div>
+              <h2 class="section-title">Udhaar (Lend &amp; Borrow)</h2>
+              <p class="section-subtitle">Track money to receive and pay back with partial or full settlement</p>
+            </div>
+            <button type="button" id="addUdhaarBtn" class="btn btn-primary btn-sm">+ Add Udhaar</button>
+          </div>
+
+          <div class="udhaar-summary-grid">
+            <article class="mini-kpi">
+              <span class="mini-kpi-label">To Receive</span>
+              <strong id="udhaarReceivable" class="mini-kpi-value value-income sensitive-value">₹0.00</strong>
+            </article>
+            <article class="mini-kpi">
+              <span class="mini-kpi-label">To Pay</span>
+              <strong id="udhaarPayable" class="mini-kpi-value value-expense sensitive-value">₹0.00</strong>
+            </article>
+            <article class="mini-kpi">
+              <span class="mini-kpi-label">Net Udhaar</span>
+              <strong id="udhaarNet" class="mini-kpi-value sensitive-value">₹0.00</strong>
+            </article>
+          </div>
+
+          <ul id="udhaarList" class="records-list" aria-live="polite"></ul>
+          <div id="udhaarEmptyState" class="empty-state hidden">
+            <h3>No Udhaar entries yet</h3>
+            <p>Track money lent to friends or borrowed and settle it into your account balances.</p>
+            <button type="button" id="emptyAddUdhaarBtn" class="btn btn-primary btn-sm">+ Add Udhaar</button>
+          </div>
+        </section>
+      </section>
+    </main>
+  </div>
+
+  <!-- Mobile FAB -->
+  <button type="button" id="mobileFabBtn" class="mobile-fab" aria-label="Add new entry">+</button>
+
+  <!-- MODAL 1: Transaction (Expense / Income / Transfer) -->
+  <div id="transactionModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-handle" aria-hidden="true"></div>
+      <div class="modal-header">
+        <h2 id="modalTitle">Add Entry</h2>
+        <button type="button" class="icon-btn" data-close-modal="transactionModal" aria-label="Close">✕</button>
+      </div>
+      <form id="transactionForm" class="modal-form" novalidate>
+        <div class="modal-scroll-body">
+          <input type="hidden" id="transactionId">
+          <fieldset class="type-toggle type-toggle-3">
+            <input type="radio" name="txType" id="typeExpense" value="expense" checked>
+            <label for="typeExpense" class="type-option type-expense-opt">Expense</label>
+            <input type="radio" name="txType" id="typeIncome" value="income">
+            <label for="typeIncome" class="type-option type-income-opt">Income</label>
+            <input type="radio" name="txType" id="typeTransfer" value="transfer">
+            <label for="typeTransfer" class="type-option type-transfer-opt">Transfer</label>
+          </fieldset>
+          <div class="form-group">
+            <label for="txDescription">Description *</label>
+            <input type="text" id="txDescription" class="input-control" placeholder="e.g., Groceries, Salary, ATM Cash" maxlength="80" required>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="txAmount">Amount *</label>
+              <input type="number" id="txAmount" class="input-control" placeholder="0.00" step="0.01" min="0.01" inputmode="decimal" required>
+            </div>
+            <div class="form-group">
+              <label for="txDate">Date *</label>
+              <input type="date" id="txDate" class="input-control" required>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="txAccount" id="txAccountLabel">Account / Mode *</label>
+              <select id="txAccount" class="select-control full-width" required></select>
+            </div>
+            <div class="form-group hidden" id="txToAccountGroup">
+              <label for="txToAccount">To Account *</label>
+              <select id="txToAccount" class="select-control full-width"></select>
+            </div>
+            <div class="form-group" id="txCategoryGroup">
+              <label for="txCategory">Category *</label>
+              <select id="txCategory" class="select-control full-width" required>
+                <option value="Food">🍔 Food</option>
+                <option value="Travel">✈️ Travel</option>
+                <option value="Bills">⚡ Bills</option>
+                <option value="Shopping">🛍️ Shopping</option>
+                <option value="Salary">💼 Salary</option>
+                <option value="Freelance">💻 Freelance</option>
+                <option value="Entertainment">🎬 Entertainment</option>
+                <option value="Other">📦 Other</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="txNote">Note (Optional)</label>
+            <textarea id="txNote" class="input-control textarea-control" rows="2" maxlength="200" placeholder="Short memo..."></textarea>
+          </div>
+          <p id="formError" class="form-error hidden" role="alert"></p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="transactionModal">Cancel</button>
+          <button type="submit" id="saveTransactionBtn" class="btn btn-primary">Save Entry</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 2: Overall Budget -->
+  <div id="budgetModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-hidden="true">
+    <div class="modal-dialog modal-sm">
+      <div class="modal-handle" aria-hidden="true"></div>
+      <div class="modal-header">
+        <h2>Overall Monthly Budget</h2>
+        <button type="button" class="icon-btn" data-close-modal="budgetModal" aria-label="Close">✕</button>
+      </div>
+      <form id="budgetForm" class="modal-form" novalidate>
+        <div class="modal-scroll-body">
+          <div class="form-group">
+            <label for="budgetInput">Monthly Spending Limit *</label>
+            <input type="number" id="budgetInput" class="input-control" placeholder="e.g., 25000" step="0.01" min="0" inputmode="decimal" required>
+            <small class="form-hint">Enter 0 to clear. Bar turns yellow at 70% and red above 90%.</small>
+          </div>
+          <p id="budgetError" class="form-error hidden" role="alert"></p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="budgetModal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Limit</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 3: Category Budgets -->
+  <div id="categoryBudgetsModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-handle" aria-hidden="true"></div>
+      <div class="modal-header">
+        <h2>Category Monthly Caps</h2>
+        <button type="button" class="icon-btn" data-close-modal="categoryBudgetsModal" aria-label="Close">✕</button>
+      </div>
+      <form id="categoryBudgetsForm" class="modal-form" novalidate>
+        <div class="modal-scroll-body">
+          <p class="form-hint">Leave blank or 0 for no cap.</p>
+          <div id="categoryBudgetInputs" class="form-row"></div>
+          <p id="catBudgetError" class="form-error hidden" role="alert"></p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="categoryBudgetsModal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Caps</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 4: Account -->
+  <div id="accountModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-hidden="true">
+    <div class="modal-dialog modal-sm">
+      <div class="modal-handle" aria-hidden="true"></div>
+      <div class="modal-header">
+        <h2 id="accountModalTitle">Add Account</h2>
+        <button type="button" class="icon-btn" data-close-modal="accountModal" aria-label="Close">✕</button>
+      </div>
+      <form id="accountForm" class="modal-form" novalidate>
+        <div class="modal-scroll-body">
+          <input type="hidden" id="accountId">
+          <div class="form-group">
+            <label for="accountName">Account Name *</label>
+            <input type="text" id="accountName" class="input-control" placeholder="e.g., HDFC Bank, Wallet" maxlength="40" required>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="accountIcon">Icon</label>
+              <select id="accountIcon" class="select-control full-width">
+                <option value="🏦">🏦 Bank / UPI</option>
+                <option value="💵">💵 Cash</option>
+                <option value="💳">💳 Card</option>
+                <option value="🏛️">🏛️ Savings</option>
+                <option value="📱">📱 Wallet</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="accountOpeningBalance">Opening Balance</label>
+              <input type="number" id="accountOpeningBalance" class="input-control" step="0.01" inputmode="decimal" value="0">
+            </div>
+          </div>
+          <p id="accountError" class="form-error hidden" role="alert"></p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="accountModal">Cancel</button>
+          <button type="submit" id="saveAccountBtn" class="btn btn-primary">Save Account</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 5: Recurring Bill -->
+  <div id="billModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-handle" aria-hidden="true"></div>
+      <div class="modal-header">
+        <h2 id="billModalTitle">Add Recurring Bill</h2>
+        <button type="button" class="icon-btn" data-close-modal="billModal" aria-label="Close">✕</button>
+      </div>
+      <form id="billForm" class="modal-form" novalidate>
+        <div class="modal-scroll-body">
+          <input type="hidden" id="billId">
+          <div class="form-group">
+            <label for="billTitle">Bill Title *</label>
+            <input type="text" id="billTitle" class="input-control" placeholder="e.g., Rent, Wi-Fi, EMI" maxlength="60" required>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="billAmount">Amount *</label>
+              <input type="number" id="billAmount" class="input-control" step="0.01" min="0.01" inputmode="decimal" required>
+            </div>
+            <div class="form-group">
+              <label for="billDueDay">Due Day (1–31) *</label>
+              <input type="number" id="billDueDay" class="input-control" min="1" max="31" required>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="billFrequency">Frequency</label>
+              <select id="billFrequency" class="select-control full-width">
+                <option value="monthly">Monthly</option>
+                <option value="weekly">Weekly</option>
+                <option value="yearly">Yearly</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="billCategory">Category</label>
+              <select id="billCategory" class="select-control full-width">
+                <option value="Bills">⚡ Bills</option>
+                <option value="Food">🍔 Food</option>
+                <option value="Travel">✈️ Travel</option>
+                <option value="Shopping">🛍️ Shopping</option>
+                <option value="Entertainment">🎬 Entertainment</option>
+                <option value="Other">📦 Other</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="billAccount">Payment Account *</label>
+            <select id="billAccount" class="select-control full-width" required></select>
+          </div>
+          <p id="billError" class="form-error hidden" role="alert"></p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="billModal">Cancel</button>
+          <button type="submit" id="saveBillBtn" class="btn btn-primary">Save Bill</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 6: Udhaar -->
+  <div id="udhaarModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-handle" aria-hidden="true"></div>
+      <div class="modal-header">
+        <h2 id="udhaarModalTitle">Add Udhaar Entry</h2>
+        <button type="button" class="icon-btn" data-close-modal="udhaarModal" aria-label="Close">✕</button>
+      </div>
+      <form id="udhaarForm" class="modal-form" novalidate>
+        <div class="modal-scroll-body">
+          <input type="hidden" id="udhaarId">
+          <fieldset class="type-toggle">
+            <input type="radio" name="udhaarType" id="udhaarReceive" value="receive" checked>
+            <label for="udhaarReceive" class="type-option type-income-opt">Lent (To Receive)</label>
+            <input type="radio" name="udhaarType" id="udhaarPay" value="pay">
+            <label for="udhaarPay" class="type-option type-expense-opt">Borrowed (To Pay)</label>
+          </fieldset>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="udhaarPerson">Person Name *</label>
+              <input type="text" id="udhaarPerson" class="input-control" placeholder="e.g., Rahul, Amit" maxlength="60" required>
+            </div>
+            <div class="form-group">
+              <label for="udhaarAmount">Amount *</label>
+              <input type="number" id="udhaarAmount" class="input-control" step="0.01" min="0.01" inputmode="decimal" required>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="udhaarDate">Date *</label>
+              <input type="date" id="udhaarDate" class="input-control" required>
+            </div>
+            <div class="form-group">
+              <label for="udhaarDueDate">Due Date (Optional)</label>
+              <input type="date" id="udhaarDueDate" class="input-control">
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="udhaarAccount">Linked Account *</label>
+            <select id="udhaarAccount" class="select-control full-width" required></select>
+          </div>
+          <div class="form-group">
+            <label for="udhaarNote">Note (Optional)</label>
+            <textarea id="udhaarNote" class="input-control textarea-control" rows="2" maxlength="180" placeholder="Repayment note..."></textarea>
+          </div>
+          <p id="udhaarError" class="form-error hidden" role="alert"></p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="udhaarModal">Cancel</button>
+          <button type="submit" id="saveUdhaarBtn" class="btn btn-primary">Save Udhaar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 7: Settle Udhaar -->
+  <div id="settleUdhaarModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-hidden="true">
+    <div class="modal-dialog modal-sm">
+      <div class="modal-handle" aria-hidden="true"></div>
+      <div class="modal-header">
+        <h2>Settle Udhaar</h2>
+        <button type="button" class="icon-btn" data-close-modal="settleUdhaarModal" aria-label="Close">✕</button>
+      </div>
+      <form id="settleUdhaarForm" class="modal-form" novalidate>
+        <div class="modal-scroll-body">
+          <input type="hidden" id="settleUdhaarId">
+          <p id="settleSummaryText" class="section-subtitle"></p>
+          <div class="form-group">
+            <label for="settleAmount">Repayment Amount *</label>
+            <input type="number" id="settleAmount" class="input-control" step="0.01" min="0.01" inputmode="decimal" required>
+          </div>
+          <div class="form-group">
+            <label for="settleAccount">Account</label>
+            <select id="settleAccount" class="select-control full-width"></select>
+          </div>
+          <label class="checkbox-row">
+            <input type="checkbox" id="settleRecordTx" checked>
+            <span>Record in account balance &amp; transactions</span>
+          </label>
+          <p id="settleError" class="form-error hidden" role="alert"></p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="settleUdhaarModal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Confirm Settlement</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 8: Confirm -->
+  <div id="confirmModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-hidden="true">
+    <div class="modal-dialog modal-sm">
+      <div class="modal-handle" aria-hidden="true"></div>
+      <div class="modal-header">
+        <h2 id="confirmTitle">Confirm Action</h2>
+        <button type="button" class="icon-btn" data-close-modal="confirmModal" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-scroll-body">
+        <p id="confirmMessage" class="section-subtitle">Are you sure?</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close-modal="confirmModal">Cancel</button>
+        <button type="button" id="confirmActionBtn" class="btn btn-danger">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastContainer" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+</body>
+</html>
