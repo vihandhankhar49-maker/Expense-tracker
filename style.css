@@ -310,4 +310,155 @@ body.privacy-mode .sensitive-value { filter: blur(8px); user-select: none; point
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}/* =========================================================
+   PULSESPEND — FUTURISTIC LIVE UI & ANIMATION UPGRADE
+   ========================================================= */
+
+/* 1. Live Animated Ambient Background */
+body {
+  position: relative;
+  overflow-x: hidden;
+  background-color: #070913 !important;
+  background-image: 
+    radial-gradient(circle at 15% 20%, rgba(99, 102, 241, 0.16), transparent 40%),
+    radial-gradient(circle at 85% 80%, rgba(16, 185, 129, 0.14), transparent 40%),
+    radial-gradient(circle at 50% 50%, rgba(236, 72, 153, 0.08), transparent 55%) !important;
+  background-attachment: fixed !important;
+  animation: ambientShift 14s ease-in-out infinite alternate;
+}
+
+@keyframes ambientShift {
+  0% { background-position: 0% 0%; }
+  100% { background-position: 100% 100%; }
+}
+
+/* 2. Glassmorphism Cards + Live Hover Lift & Neon Border */
+.card, .panel, .stat-card, .account-card, .modal-content, .box, section {
+  background: rgba(17, 24, 39, 0.62) !important;
+  backdrop-filter: blur(16px) !important;
+  -webkit-backdrop-filter: blur(16px) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35) !important;
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), 
+              border-color 0.3s ease, 
+              box-shadow 0.3s ease !important;
+  animation: fadeSlideUp 0.5s ease both;
+}
+
+.card:hover, .stat-card:hover, .account-card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(99, 102, 241, 0.45) !important;
+  box-shadow: 0 12px 36px rgba(99, 102, 241, 0.18), 0 0 15px rgba(99, 102, 241, 0.12) !important;
+}
+
+/* 3. Cool Button Animations (Shine Sweep + Tactile Press + Glow) */
+button, .btn {
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), 
+              box-shadow 0.25s ease, 
+              background-color 0.25s ease, 
+              border-color 0.25s ease !important;
+  cursor: pointer;
+}
+
+/* Glossy Shine Sweep on Hover */
+button::after, .btn::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -120%;
+  width: 60%;
+  height: 100%;
+  background: linear-gradient(
+    120deg,
+    transparent,
+    rgba(255, 255, 255, 0.22),
+    transparent
+  );
+  transform: skewX(-25deg);
+  transition: left 0.55s ease;
+  pointer-events: none;
+}
+
+button:hover::after, .btn:hover::after {
+  left: 140%;
+}
+
+button:hover, .btn:hover {
+  transform: translateY(-2px) scale(1.02);
+  box-shadow: 0 6px 20px rgba(99, 102, 241, 0.35);
+}
+
+button:active, .btn:active {
+  transform: translateY(0) scale(0.95) !important;
+  box-shadow: 0 2px 8px rgba(99, 102, 241, 0.2);
+}
+
+/* 4. Live Pulse Indicator (Status / Online Badges ke liye) */
+.status-dot, .badge, .live-dot, [class*="status"]::before {
+  animation: livePulse 2s infinite;
+}
+
+@keyframes livePulse {
+  0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.65); }
+  70% { box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+}
+
+/* 5. Smooth Neon Focus on Inputs & Dropdowns */
+input, select, textarea {
+  transition: border-color 0.25s ease, box-shadow 0.25s ease, background 0.25s ease !important;
+}
+
+input:focus, select:focus, textarea:focus {
+  outline: none !important;
+  border-color: #6366f1 !important;
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.25), 0 0 12px rgba(99, 102, 241, 0.2) !important;
+}
+
+/* 6. Interactive Table & Transaction Rows */
+tr, .tx-item, .transaction-item, .list-item {
+  transition: background-color 0.2s ease, transform 0.2s ease !important;
+}
+
+tbody tr:hover, .tx-item:hover, .transaction-item:hover {
+  background: rgba(99, 102, 241, 0.1) !important;
+  transform: translateX(4px);
+}
+
+/* 7. Smooth Page Entrance Animation */
+@keyframes fadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* 8. Sleek Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: #070913;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(99, 102, 241, 0.4);
+  border-radius: 99px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(99, 102, 241, 0.75);
+}
+
+/* Accessibility: Reduce motion agar device setting on ho */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }
